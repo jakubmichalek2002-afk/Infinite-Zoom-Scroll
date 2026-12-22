@@ -20,6 +20,7 @@ class $modify(InfiniteZoomUI, EditorUI) {
         std::map<int, CCPoint> fingers; // fingers on the screen
         float startDistance = 0.f;      // space between 2 fingers at the start
         float startZoom = 1.f;          // zoom at the start
+        CCPoint startSpot;              // level spot between the 2 fingers
     };
 
     float fingerDistance() {
@@ -59,6 +60,12 @@ class $modify(InfiniteZoomUI, EditorUI) {
         this->updateZoom(m_editorLayer->m_objectLayer->getScale() / zoomSpeed());
     }
 
+    CCPoint fingerMiddle() {
+        auto first = m_fields->fingers.begin();
+        auto second = std::next(first);
+        return ccpMidpoint(first->second, second->second);
+    }
+
     // A finger touches the screen
     bool ccTouchBegan(CCTouch* touch, CCEvent* event) {
         bool used = EditorUI::ccTouchBegan(touch, event);
@@ -67,6 +74,7 @@ class $modify(InfiniteZoomUI, EditorUI) {
             if (m_fields->fingers.size() == 2) {
                 m_fields->startDistance = this->fingerDistance();
                 m_fields->startZoom = m_editorLayer->m_objectLayer->getScale();
+                m_fields->startSpot = m_editorLayer->m_objectLayer->convertToNodeSpace(this->fingerMiddle());
             }
         }
         return used;
@@ -74,17 +82,26 @@ class $modify(InfiniteZoomUI, EditorUI) {
 
     // A finger moves
     void ccTouchMoved(CCTouch* touch, CCEvent* event) {
-        EditorUI::ccTouchMoved(touch, event);
-
         auto found = m_fields->fingers.find(touch->getID());
-        if (found == m_fields->fingers.end()) return;
-        found->second = touch->getLocation();
+        if (found != m_fields->fingers.end()) found->second = touch->getLocation();
 
-        // 2 fingers = zoom. This goes over the game's limit.
-        if (m_fields->fingers.size() == 2 && m_fields->startDistance > 0.f) {
-            float change = this->fingerDistance() / m_fields->startDistance;
-            this->updateZoom(m_fields->startZoom * change);
+        // Not 2 fingers: let the game do its normal thing
+        if (m_fields->fingers.size() != 2 || m_fields->startDistance <= 0.f) {
+            EditorUI::ccTouchMoved(touch, event);
+            return;
         }
+
+        // 2 fingers: only we move the level, so the game can't push it too
+        auto level = m_editorLayer->m_objectLayer;
+        float change = this->fingerDistance() / m_fields->startDistance;
+        level->setScale(std::clamp(m_fields->startZoom * change, MIN_ZOOM, MAX_ZOOM));
+
+        // Keep the same spot between your fingers
+        auto spotNow = level->convertToWorldSpace(m_fields->startSpot);
+        auto parent = level->getParent();
+        CCPoint move = parent->convertToNodeSpace(this->fingerMiddle()) - parent->convertToNodeSpace(spotNow);
+        level->setPosition(level->getPosition() + move);
+        this->updateSlider();
     }
 
     // A finger leaves the screen
