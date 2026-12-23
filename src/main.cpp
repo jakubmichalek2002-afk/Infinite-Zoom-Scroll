@@ -6,8 +6,8 @@
 using namespace geode::prelude;
 
 // The smallest and biggest zoom. 1.0 is normal size.
-constexpr float MIN_ZOOM = 0.001f;
-constexpr float MAX_ZOOM = 1000.f;
+constexpr float MIN_ZOOM = 0.0001f;
+constexpr float MAX_ZOOM = 100000.f;
 
 // How much one button tap zooms. You can change it in the mod settings.
 static float zoomSpeed() {
@@ -70,6 +70,8 @@ class $modify(InfiniteZoomUI, EditorUI) {
     bool ccTouchBegan(CCTouch* touch, CCEvent* event) {
         bool used = EditorUI::ccTouchBegan(touch, event);
         if (used) {
+            // ID 0 means no other finger was down, so forget old stuck fingers
+            if (touch->getID() == 0) m_fields->fingers.clear();
             m_fields->fingers[touch->getID()] = touch->getLocation();
             if (m_fields->fingers.size() == 2) {
                 m_fields->startDistance = this->fingerDistance();
