@@ -21,7 +21,23 @@ class $modify(InfiniteZoomUI, EditorUI) {
         float startDistance = 0.f;      // space between 2 fingers at the start
         float startZoom = 1.f;          // zoom at the start
         CCPoint startSpot;              // level spot between the 2 fingers
+        CCLabelBMFont* label = nullptr; // the zoom number
     };
+
+    // Writes the zoom number on the screen
+    void showZoom() {
+        if (!m_fields->label) {
+            auto screen = CCDirector::get()->getWinSize();
+            auto label = CCLabelBMFont::create("", "bigFont.fnt");
+            label->setScale(.4f);
+            label->setPosition({ screen.width / 2, screen.height - 82.f });
+            label->setID("zoom-number"_spr);
+            this->addChild(label, 100);
+            m_fields->label = label;
+        }
+        float zoom = m_editorLayer->m_objectLayer->getScale();
+        m_fields->label->setString(fmt::format("{:.4f}x", zoom).c_str());
+    }
 
     float fingerDistance() {
         auto first = m_fields->fingers.begin();
@@ -48,6 +64,7 @@ class $modify(InfiniteZoomUI, EditorUI) {
         level->setPosition(level->getPosition() + move);
 
         this->updateSlider();
+        this->showZoom();
     }
 
     // The + button
@@ -104,6 +121,7 @@ class $modify(InfiniteZoomUI, EditorUI) {
         CCPoint move = parent->convertToNodeSpace(this->fingerMiddle()) - parent->convertToNodeSpace(spotNow);
         level->setPosition(level->getPosition() + move);
         this->updateSlider();
+        this->showZoom();
     }
 
     // A finger leaves the screen
